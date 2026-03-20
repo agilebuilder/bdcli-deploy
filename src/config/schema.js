@@ -21,7 +21,11 @@ const buildSchema = z.object({
 const deploySchema = z.object({
   strategy: z.enum(["upload"]).optional().default("upload"),
   uploadMode: z.enum(["archive", "direct"]).optional().default("archive"),
-  cleanRemoteBeforeUpload: z.boolean().optional().default(false)
+  cleanRemoteBeforeUpload: z.boolean().optional().default(false),
+  gitVersionInfo: z.object({
+    enabled: z.boolean().optional().default(true),
+    filename: z.string().min(1).optional().default("._gitVersionInfo")
+  }).optional().default({})
 });
 
 export const configSchema = z.object({

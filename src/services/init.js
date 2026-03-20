@@ -14,7 +14,11 @@ const primaryTemplate = {
   deploy: {
     strategy: "upload",
     uploadMode: "archive",
-    cleanRemoteBeforeUpload: false
+    cleanRemoteBeforeUpload: false,
+    gitVersionInfo: {
+      enabled: true,
+      filename: "._gitVersionInfo"
+    }
   },
   environments: {
     staging: {

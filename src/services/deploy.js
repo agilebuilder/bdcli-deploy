@@ -8,7 +8,8 @@ import * as tar from "tar";
 import { loadResolvedConfig } from "../config/load-config.js";
 import { fail } from "../utils/errors.js";
 import { detail, info, success } from "../utils/log.js";
-import { runBuildCommand } from "./build.js";
+import { ensureBuildOutputDirectory, runBuildCommand } from "./build.js";
+import { writeGitVersionInfoFile } from "./git-version-info.js";
 
 function ensureDeployableEnvironment(environmentName, environment) {
   if (!environment) {
@@ -194,6 +195,9 @@ export async function deployProject(environmentName, options) {
 
   if (!options.skipBuild) {
     await runBuildCommand(loaded, { verbose: options.verbose });
+  } else {
+    await ensureBuildOutputDirectory(loaded, { verbose: options.verbose });
+    await writeGitVersionInfoFile(loaded, { verbose: options.verbose });
   }
 
   const localOutputPath = path.resolve(projectRoot, config.build.output);

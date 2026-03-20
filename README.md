@@ -41,7 +41,11 @@ Merge rules:
   "deploy": {
     "strategy": "upload",
     "uploadMode": "archive",
-    "cleanRemoteBeforeUpload": false
+    "cleanRemoteBeforeUpload": false,
+    "gitVersionInfo": {
+      "enabled": true,
+      "filename": "._gitVersionInfo"
+    }
   },
   "environments": {
     "staging": {
@@ -98,6 +102,8 @@ Optional local override:
 - `deploy.strategy`: currently only `upload`
 - `deploy.uploadMode`: `archive` or `direct`, default `archive`
 - `deploy.cleanRemoteBeforeUpload`: clear target directory contents before upload
+- `deploy.gitVersionInfo.enabled`: inject git version metadata into build output before upload, default `true`
+- `deploy.gitVersionInfo.filename`: metadata file name written into `build.output`, default `._gitVersionInfo`
 - `environments.<name>.enable`: when `false`, deployment is blocked
 - `environments.<name>.host`: SSH host
 - `environments.<name>.port`: SSH port, default `22`
@@ -114,6 +120,8 @@ Optional local override:
 - `bdcli deploy <env>` fails when `enable` is `false`
 - deploy uploads and extracts the contents inside `build.output`, not the outer directory itself. For example, `dist/index.html` is deployed as `<remotePath>/index.html`, not `<remotePath>/dist/index.html`
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
+- when git version info injection is enabled, bdcli writes a metadata file into `build.output` after build and before upload. If git is unavailable or metadata collection fails, bdcli logs a warning and continues
+- the default metadata file name is `._gitVersionInfo`. If your web server exposes dot-underscore files, add a server rule to block external access
 - `bdcli doctor` validates config and attempts SSH connection
 - `bdcli init --with-local` creates both config files
 - config discovery walks upward from the current working directory until it finds `/.deploy.config.json`
