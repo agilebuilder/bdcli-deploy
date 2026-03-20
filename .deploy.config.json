@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "project": "my-app",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "deploy": {
+    "strategy": "upload",
+    "cleanRemoteBeforeUpload": false
+  },
+  "environments": {
+    "staging": {
+      "enable": true,
+      "remotePath": "/var/www/my-app-staging",
+      "beforeUpload": [
+        "mkdir -p /var/www/my-app-staging"
+      ],
+      "afterUpload": [
+        "echo deployment complete"
+      ]
+    },
+    "production": {
+      "enable": false,
+      "remotePath": "/var/www/my-app",
+      "beforeUpload": [
+        "mkdir -p /var/www/my-app"
+      ],
+      "afterUpload": [
+        "echo deployment complete"
+      ]
+    }
+  }
+}
