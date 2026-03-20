@@ -40,6 +40,7 @@ Merge rules:
   },
   "deploy": {
     "strategy": "upload",
+    "uploadMode": "archive",
     "cleanRemoteBeforeUpload": false
   },
   "environments": {
@@ -95,7 +96,8 @@ Optional local override:
 - `build.command`: local shell command for building the project
 - `build.output`: local artifact directory to upload
 - `deploy.strategy`: currently only `upload`
-- `deploy.cleanRemoteBeforeUpload`: remove target directory before upload
+- `deploy.uploadMode`: `archive` or `direct`, default `archive`
+- `deploy.cleanRemoteBeforeUpload`: clear target directory contents before upload
 - `environments.<name>.enable`: when `false`, deployment is blocked
 - `environments.<name>.host`: SSH host
 - `environments.<name>.port`: SSH port, default `22`
@@ -110,6 +112,7 @@ Optional local override:
 ## Notes
 
 - `bdcli deploy <env>` fails when `enable` is `false`
+- clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
 - `bdcli doctor` validates config and attempts SSH connection
 - `bdcli init --with-local` creates both config files
 - config discovery walks upward from the current working directory until it finds `/.deploy.config.json`

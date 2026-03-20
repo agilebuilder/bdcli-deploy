@@ -20,6 +20,7 @@ const buildSchema = z.object({
 
 const deploySchema = z.object({
   strategy: z.enum(["upload"]).optional().default("upload"),
+  uploadMode: z.enum(["archive", "direct"]).optional().default("archive"),
   cleanRemoteBeforeUpload: z.boolean().optional().default(false)
 });
 

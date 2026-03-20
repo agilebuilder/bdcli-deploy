@@ -13,6 +13,7 @@ const primaryTemplate = {
   },
   deploy: {
     strategy: "upload",
+    uploadMode: "archive",
     cleanRemoteBeforeUpload: false
   },
   environments: {

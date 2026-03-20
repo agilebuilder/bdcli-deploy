@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { Client } from "ssh2";
 import SftpClient from "ssh2-sftp-client";
+import * as tar from "tar";
 import { loadResolvedConfig } from "../config/load-config.js";
 import { fail } from "../utils/errors.js";
 import { detail, info, success } from "../utils/log.js";
@@ -27,6 +30,28 @@ function ensureDeployableEnvironment(environmentName, environment) {
   if (!environment.privateKey && !environment.password) {
     fail(`Environment "${environmentName}" requires privateKey or password.`);
   }
+}
+
+function normalizeRemotePath(remotePath) {
+  if (!remotePath.startsWith("/")) {
+    fail(`remotePath must be absolute: ${remotePath}`);
+  }
+
+  const normalized = path.posix.normalize(remotePath);
+  if (normalized === "/") {
+    fail("Refusing to operate on remote root directory '/'.");
+  }
+
+  const segments = normalized.split("/").filter(Boolean);
+  if (segments.length < 3) {
+    fail(`Refusing to clean shallow remote path: ${normalized}. Use a path at least 3 levels deep.`);
+  }
+
+  return normalized;
+}
+
+function shellEscape(value) {
+  return `'${String(value).replaceAll("'", `'\\''`)}'`;
 }
 
 async function createSshConnectConfig(environment) {
@@ -92,21 +117,13 @@ async function executeRemoteCommand(connectConfig, command) {
   });
 }
 
-async function removeRemoteDirectory(connectConfig, remotePath) {
-  const sftp = new SftpClient();
-
-  try {
-    await sftp.connect(connectConfig);
-    const exists = await sftp.exists(remotePath);
-    if (exists) {
-      await sftp.rmdir(remotePath, true);
-    }
-  } finally {
-    await sftp.end();
-  }
+async function clearRemoteDirectoryContents(connectConfig, remotePath) {
+  const escapedRemotePath = shellEscape(remotePath);
+  const command = `mkdir -p ${escapedRemotePath} && find ${escapedRemotePath} -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +`;
+  await executeRemoteCommand(connectConfig, command);
 }
 
-async function uploadDirectory(connectConfig, localPath, remotePath) {
+async function uploadDirectoryDirect(connectConfig, localPath, remotePath) {
   const sftp = new SftpClient();
 
   try {
@@ -118,12 +135,62 @@ async function uploadDirectory(connectConfig, localPath, remotePath) {
   }
 }
 
+async function createArchiveFromDirectory(localPath) {
+  const archivePath = path.join(os.tmpdir(), `bdcli-${randomUUID()}.tar.gz`);
+  const entries = await fs.readdir(localPath);
+
+  await tar.create(
+    {
+      gzip: true,
+      cwd: localPath,
+      file: archivePath,
+      portable: true,
+      mtime: new Date()
+    },
+    entries.length > 0 ? entries : ["."]
+  );
+  return archivePath;
+}
+
+async function uploadArchive(connectConfig, localPath, remotePath) {
+  const archivePath = await createArchiveFromDirectory(localPath);
+  const remoteArchivePath = `/tmp/bdcli-${randomUUID()}.tar.gz`;
+  const sftp = new SftpClient();
+
+  try {
+    await sftp.connect(connectConfig);
+    await sftp.put(archivePath, remoteArchivePath);
+  } finally {
+    await sftp.end();
+  }
+
+  try {
+    await executeRemoteCommand(
+      connectConfig,
+      `mkdir -p ${shellEscape(remotePath)} && tar -xzf ${shellEscape(remoteArchivePath)} -C ${shellEscape(remotePath)}`
+    );
+  } finally {
+    await executeRemoteCommand(connectConfig, `rm -f ${shellEscape(remoteArchivePath)}`);
+    await fs.rm(archivePath, { force: true });
+  }
+}
+
+async function uploadBuildOutput(connectConfig, localPath, remotePath, uploadMode) {
+  if (uploadMode === "direct") {
+    await uploadDirectoryDirect(connectConfig, localPath, remotePath);
+    return;
+  }
+
+  await uploadArchive(connectConfig, localPath, remotePath);
+}
+
 export async function deployProject(environmentName, options) {
   const loaded = await loadResolvedConfig({ explicitConfigPath: options.explicitConfigPath });
   const { config, projectRoot } = loaded;
   const environment = config.environments[environmentName];
 
   ensureDeployableEnvironment(environmentName, environment);
+  const remotePath = normalizeRemotePath(environment.remotePath);
 
   if (!options.skipBuild) {
     await runBuildCommand(loaded, { verbose: options.verbose });
@@ -134,25 +201,30 @@ export async function deployProject(environmentName, options) {
 
   info(`Deploy target: ${environmentName}`);
   detail(`Local output: ${localOutputPath}`, options.verbose || options.dryRun);
-  detail(`Remote path: ${environment.remotePath}`, options.verbose || options.dryRun);
+  detail(`Remote path: ${remotePath}`, options.verbose || options.dryRun);
+  detail(`Upload mode: ${config.deploy.uploadMode}`, options.verbose || options.dryRun);
 
   await runRemoteCommands(connectConfig, environment.beforeUpload, "Before upload", options.dryRun);
 
   if (!options.skipUpload) {
     if (config.deploy.cleanRemoteBeforeUpload) {
       if (options.dryRun) {
-        detail(`[dry-run] remove remote directory ${environment.remotePath}`);
+        detail(`[dry-run] clear contents of ${remotePath}`);
       } else {
-        info("Cleaning remote directory");
-        await removeRemoteDirectory(connectConfig, environment.remotePath);
+        info("Cleaning remote directory contents");
+        await clearRemoteDirectoryContents(connectConfig, remotePath);
       }
     }
 
     if (options.dryRun) {
-      detail(`[dry-run] upload ${localOutputPath} -> ${environment.remotePath}`);
+      if (config.deploy.uploadMode === "direct") {
+        detail(`[dry-run] upload directory ${localOutputPath} -> ${remotePath}`);
+      } else {
+        detail(`[dry-run] archive ${localOutputPath} -> ${remotePath} via /tmp`);
+      }
     } else {
       info("Uploading build output");
-      await uploadDirectory(connectConfig, localOutputPath, environment.remotePath);
+      await uploadBuildOutput(connectConfig, localOutputPath, remotePath, config.deploy.uploadMode);
     }
   }
 
