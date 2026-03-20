@@ -38,6 +38,11 @@ export function run() {
   cli.version();
   cli.parse(process.argv, { run: false });
 
+  if (process.argv.slice(2).length === 0) {
+    cli.outputHelp();
+    return;
+  }
+
   Promise.resolve(cli.runMatchedCommand()).catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
