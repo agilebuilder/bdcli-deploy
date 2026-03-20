@@ -94,7 +94,7 @@ Optional local override:
 - `version`: config version for future compatibility
 - `project`: project name used in logs
 - `build.command`: local shell command for building the project
-- `build.output`: local artifact directory to upload
+- `build.output`: local artifact directory whose contents are deployed
 - `deploy.strategy`: currently only `upload`
 - `deploy.uploadMode`: `archive` or `direct`, default `archive`
 - `deploy.cleanRemoteBeforeUpload`: clear target directory contents before upload
@@ -112,6 +112,7 @@ Optional local override:
 ## Notes
 
 - `bdcli deploy <env>` fails when `enable` is `false`
+- deploy uploads and extracts the contents inside `build.output`, not the outer directory itself. For example, `dist/index.html` is deployed as `<remotePath>/index.html`, not `<remotePath>/dist/index.html`
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
 - `bdcli doctor` validates config and attempts SSH connection
 - `bdcli init --with-local` creates both config files
