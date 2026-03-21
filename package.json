@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node ./bin/bdcli.js",
-    "lint": "node ./bin/bdcli.js --help"
+    "lint": "node ./bin/bdcli.js --help",
+    "test": "node --test"
   },
   "keywords": [
     "cli",

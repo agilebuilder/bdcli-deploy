@@ -26,7 +26,7 @@ export function run() {
     .action(handleDoctorCommand);
 
   cli
-    .command("deploy <environment>", "Build and deploy the current project")
+    .command("deploy [environment]", "Build and deploy the current project")
     .option("--config <path>", "Use a specific config file")
     .option("--dry-run", "Print planned actions without executing them")
     .option("--skip-build", "Skip the local build step")

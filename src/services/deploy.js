@@ -7,7 +7,7 @@ import SftpClient from "ssh2-sftp-client";
 import * as tar from "tar";
 import { loadResolvedConfig } from "../config/load-config.js";
 import { fail } from "../utils/errors.js";
-import { detail, info, success } from "../utils/log.js";
+import { detail, info, success, warn } from "../utils/log.js";
 import { ensureBuildOutputDirectory, runBuildCommand } from "./build.js";
 import { writeGitVersionInfoFile } from "./git-version-info.js";
 
@@ -185,20 +185,31 @@ async function uploadBuildOutput(connectConfig, localPath, remotePath, uploadMod
   await uploadArchive(connectConfig, localPath, remotePath);
 }
 
-export async function deployProject(environmentName, options) {
-  const loaded = await loadResolvedConfig({ explicitConfigPath: options.explicitConfigPath });
+export function resolveDeployEnvironmentNames(config, environmentName) {
+  if (environmentName) {
+    return [environmentName];
+  }
+
+  const enabledEnvironmentNames = Object.entries(config.environments)
+    .filter(([, environment]) => environment.enable !== false)
+    .map(([name]) => name);
+
+  const disabledEnvironmentNames = Object.entries(config.environments)
+    .filter(([, environment]) => environment.enable === false)
+    .map(([name]) => name);
+
+  return {
+    enabledEnvironmentNames,
+    disabledEnvironmentNames
+  };
+}
+
+async function deployEnvironment(loaded, environmentName, options) {
   const { config, projectRoot } = loaded;
   const environment = config.environments[environmentName];
 
   ensureDeployableEnvironment(environmentName, environment);
   const remotePath = normalizeRemotePath(environment.remotePath);
-
-  if (!options.skipBuild) {
-    await runBuildCommand(loaded, { verbose: options.verbose });
-  } else {
-    await ensureBuildOutputDirectory(loaded, { verbose: options.verbose });
-    await writeGitVersionInfoFile(loaded, { verbose: options.verbose });
-  }
 
   const localOutputPath = path.resolve(projectRoot, config.build.output);
   const connectConfig = options.dryRun ? null : await createSshConnectConfig(environment);
@@ -233,5 +244,47 @@ export async function deployProject(environmentName, options) {
   }
 
   await runRemoteCommands(connectConfig, environment.afterUpload, "After upload", options.dryRun);
-  success(options.dryRun ? "Dry run completed." : "Deployment completed.");
+}
+
+async function prepareDeployArtifacts(loaded, options) {
+  if (!options.skipBuild) {
+    await runBuildCommand(loaded, { verbose: options.verbose });
+    return;
+  }
+
+  await ensureBuildOutputDirectory(loaded, { verbose: options.verbose });
+  await writeGitVersionInfoFile(loaded, { verbose: options.verbose });
+}
+
+export async function deployProject(environmentName, options) {
+  const loaded = await loadResolvedConfig({ explicitConfigPath: options.explicitConfigPath });
+  const { config } = loaded;
+
+  if (environmentName) {
+    await prepareDeployArtifacts(loaded, options);
+    await deployEnvironment(loaded, environmentName, options);
+    success(options.dryRun ? "Dry run completed." : "Deployment completed.");
+    return;
+  }
+
+  const { enabledEnvironmentNames, disabledEnvironmentNames } = resolveDeployEnvironmentNames(config);
+
+  if (enabledEnvironmentNames.length === 0) {
+    fail("No enabled environments found in config.");
+  }
+
+  if (disabledEnvironmentNames.length > 0) {
+    warn(`Skipping disabled environments: ${disabledEnvironmentNames.join(", ")}`);
+  }
+
+  info(`Deploying all enabled environments sequentially: ${enabledEnvironmentNames.join(", ")}`);
+
+  await prepareDeployArtifacts(loaded, options);
+
+  for (const name of enabledEnvironmentNames) {
+    info(`\n=== ${name} ===`);
+    await deployEnvironment(loaded, name, options);
+  }
+
+  success(options.dryRun ? "Dry run completed for all enabled environments." : "Deployment completed for all enabled environments.");
 }

@@ -10,6 +10,7 @@ bdcli init --with-local
 bdcli build
 bdcli doctor
 bdcli doctor --env production
+bdcli deploy
 bdcli deploy staging
 bdcli deploy production --dry-run
 bdcli deploy production --skip-build
@@ -117,6 +118,7 @@ Optional local override:
 
 ## Notes
 
+- `bdcli deploy` deploys all enabled environments sequentially in config order and skips environments with `enable: false`
 - `bdcli deploy <env>` fails when `enable` is `false`
 - deploy uploads and extracts the contents inside `build.output`, not the outer directory itself. For example, `dist/index.html` is deployed as `<remotePath>/index.html`, not `<remotePath>/dist/index.html`
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
