@@ -1,6 +1,45 @@
 # bdcli
 
-`bdcli` is a Node.js CLI for project-local build and deploy workflows. It looks for deployment config in the current directory tree, runs a build command, uploads artifacts over SSH/SFTP, and executes remote deployment commands.
+`bdcli` is a Node.js CLI for project-local build and deploy workflows. It discovers deployment config from the current directory tree, runs a local build command, uploads artifacts over SSH/SFTP, and executes remote deployment commands.
+
+This project is suitable for small teams and personal infrastructure where deployment is driven from the application repository. The current release should be treated as early-stage software.
+
+## Installation
+
+```bash
+npm install -g bdcli-deploy
+bdcli --help
+```
+
+For one-off usage without a global install:
+
+```bash
+npx bdcli-deploy --help
+```
+
+## Requirements
+
+- Node.js 20 or newer
+- A local project that can be built from a shell command such as `npm run build`
+- SSH access to the target host
+- A remote Unix-like environment with `mkdir`, `find`, `rm`, `tar`, and `/tmp`
+
+## Supported environments
+
+- Local machine: intended for macOS, Linux, and Windows with Node.js
+- Remote machine: intended for Linux or other Unix-like servers
+
+`bdcli` normalizes remote paths as POSIX paths and uses Unix shell commands on the server, so Windows targets are not supported.
+
+## Quick start
+
+```bash
+bdcli init --with-local
+bdcli doctor --env staging
+bdcli build
+bdcli deploy staging --dry-run
+bdcli deploy staging
+```
 
 ## Commands
 
@@ -18,8 +57,8 @@ bdcli deploy production --skip-build
 
 ## Config files
 
-- `/.deploy.config.json`: required primary config
-- `/.deploy.local.json`: optional local override config
+- `/.deploy.config.json`: required primary config, safe to commit
+- `/.deploy.local.json`: optional local override config, intended for machine-local secrets and paths
 
 Merge rules:
 
@@ -27,7 +66,7 @@ Merge rules:
 - arrays: override completely
 - scalar values: local overrides primary
 
-`/.deploy.local.json` is ignored by git in this repository.
+`/.deploy.local.json` should stay out of version control.
 
 ## Config example
 
@@ -116,14 +155,28 @@ Optional local override:
 - `environments.<name>.beforeUpload`: remote commands before upload
 - `environments.<name>.afterUpload`: remote commands after upload
 
-## Notes
+## Behavior notes
 
 - `bdcli deploy` deploys all enabled environments sequentially in config order and skips environments with `enable: false`
 - `bdcli deploy <env>` fails when `enable` is `false`
-- deploy uploads and extracts the contents inside `build.output`, not the outer directory itself. For example, `dist/index.html` is deployed as `<remotePath>/index.html`, not `<remotePath>/dist/index.html`
+- deploy uploads and extracts the contents inside `build.output`, not the outer directory itself
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
-- when git version info injection is enabled, bdcli writes a metadata file into `build.output` after build and before upload. If git is unavailable or metadata collection fails, bdcli logs a warning and continues
-- the default metadata file name is `._gitVersionInfo`. If your web server exposes dot-underscore files, add a server rule to block external access
-- `bdcli doctor` validates config and attempts SSH connection
+- `bdcli doctor` validates config and attempts an SSH connection for enabled environments
 - `bdcli init --with-local` creates both config files
 - config discovery walks upward from the current working directory until it finds `/.deploy.config.json`
+
+## Security notes
+
+- Prefer `privateKey` authentication over `password` whenever possible
+- Keep `/.deploy.local.json` untracked; it may contain secrets or workstation-specific key paths
+- `beforeUpload` and `afterUpload` run as remote shell commands; treat them as privileged operations
+- When git version info injection is enabled, bdcli writes a metadata file into `build.output` after build and before upload
+- The default metadata file name is `._gitVersionInfo`; if your web server exposes dot-underscore files, add a rule to block external access or change the filename
+
+## Development
+
+```bash
+npm test
+npm run lint
+npm pack --dry-run
+```
