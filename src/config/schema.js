@@ -13,10 +13,42 @@ const environmentSchema = z.object({
   afterUpload: z.array(z.string()).optional().default([])
 });
 
-const buildSchema = z.object({
+const buildItemSchema = z.object({
+  name: z.string().min(1).optional(),
   command: z.string().min(1),
   output: z.string().min(1)
 });
+
+const buildSchema = z
+  .union([buildItemSchema, z.array(buildItemSchema).min(1)])
+  .superRefine((value, ctx) => {
+    if (!Array.isArray(value) || value.length <= 1) {
+      return;
+    }
+
+    const seenNames = new Set();
+    value.forEach((item, index) => {
+      if (!item.name) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [index, "name"],
+          message: "Multiple build configurations require a unique \"name\" on each item."
+        });
+        return;
+      }
+
+      if (seenNames.has(item.name)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [index, "name"],
+          message: `Duplicate build configuration name: "${item.name}".`
+        });
+        return;
+      }
+
+      seenNames.add(item.name);
+    });
+  });
 
 const deploySchema = z.object({
   strategy: z.enum(["upload"]).optional().default("upload"),

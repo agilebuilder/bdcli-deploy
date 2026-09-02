@@ -50,8 +50,12 @@ export async function runDoctor({ explicitConfigPath, environmentName }) {
     warn("Local override not found.");
   }
 
-  const outputPath = path.resolve(projectRoot, config.build.output);
-  info(`Configured build output: ${outputPath}`);
+  const builds = Array.isArray(config.build) ? config.build : [config.build];
+  for (const item of builds) {
+    const outputPath = path.resolve(projectRoot, item.output);
+    const label = builds.length > 1 ? ` (${item.name ?? item.command})` : "";
+    info(`Configured build output${label}: ${outputPath}`);
+  }
 
   const selectedNames = environmentName ? [environmentName] : Object.keys(config.environments);
 

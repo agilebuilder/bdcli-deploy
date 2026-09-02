@@ -16,6 +16,7 @@ export function run() {
   cli
     .command("build", "Run the configured build command")
     .option("--config <path>", "Use a specific config file")
+    .option("--target <name>", "Select a named build configuration without prompting")
     .option("--verbose", "Print more logs")
     .action(handleBuildCommand);
 
@@ -28,6 +29,7 @@ export function run() {
   cli
     .command("deploy [environment]", "Build and deploy the current project")
     .option("--config <path>", "Use a specific config file")
+    .option("--target <name>", "Select a named build configuration without prompting")
     .option("--dry-run", "Print planned actions without executing them")
     .option("--skip-build", "Skip the local build step")
     .option("--skip-upload", "Skip artifact upload and only run remote commands")

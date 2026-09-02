@@ -10,6 +10,7 @@ import { fail } from "../utils/errors.js";
 import { detail, info, success, warn } from "../utils/log.js";
 import { ensureBuildOutputDirectory, runBuildCommand } from "./build.js";
 import { writeGitVersionInfoFile } from "./git-version-info.js";
+import { resolveBuildTarget } from "./resolve-build.js";
 
 function ensureDeployableEnvironment(environmentName, environment) {
   if (!environment) {
@@ -257,7 +258,10 @@ async function prepareDeployArtifacts(loaded, options) {
 }
 
 export async function deployProject(environmentName, options) {
-  const loaded = await loadResolvedConfig({ explicitConfigPath: options.explicitConfigPath });
+  const loaded = await resolveBuildTarget(
+    await loadResolvedConfig({ explicitConfigPath: options.explicitConfigPath }),
+    { target: options.target }
+  );
   const { config } = loaded;
 
   if (environmentName) {

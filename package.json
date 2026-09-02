@@ -1,6 +1,6 @@
 {
   "name": "bdcli-deploy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build and deploy projects over SSH from the current project directory.",
   "engines": {
     "node": ">=20"
@@ -36,12 +36,13 @@
     "url": "https://github.com/agilebuilder/bdcli-deploy/issues"
   },
   "dependencies": {
+    "@inquirer/prompts": "^8.7.0",
     "cac": "^6.7.14",
     "chalk": "^5.3.0",
     "execa": "^9.5.2",
-    "tar": "^7.4.3",
-    "ssh2-sftp-client": "^11.0.0",
     "ssh2": "^1.15.0",
+    "ssh2-sftp-client": "^11.0.0",
+    "tar": "^7.4.3",
     "zod": "^3.24.1"
   }
 }

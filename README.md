@@ -47,12 +47,14 @@ bdcli deploy staging
 bdcli init
 bdcli init --with-local
 bdcli build
+bdcli build --target weapp
 bdcli doctor
 bdcli doctor --env production
 bdcli deploy
 bdcli deploy staging
 bdcli deploy production --dry-run
 bdcli deploy production --skip-build
+bdcli deploy production --target weapp
 ```
 
 ## Config files
@@ -133,10 +135,23 @@ Optional local override:
 }
 ```
 
+`build` may also be an array of build configurations. With multiple entries, each item must have a unique `name`; `bdcli build` / `bdcli deploy` then prompt interactively for the target, or take it from `--target <name>`:
+
+```json
+{
+  "build": [
+    { "name": "h5", "command": "npm run build:h5", "output": "dist-h5" },
+    { "name": "weapp", "command": "npm run build:weapp", "output": "dist-weapp" }
+  ]
+}
+```
+
 ## Config fields
 
 - `version`: config version for future compatibility
 - `project`: project name used in logs
+- `build`: a single build object, or an array of build objects
+- `build.name`: optional identifier; required and unique on each item when `build` is an array with multiple entries
 - `build.command`: local shell command for building the project
 - `build.output`: local artifact directory whose contents are deployed
 - `deploy.strategy`: currently only `upload`
@@ -159,6 +174,7 @@ Optional local override:
 
 - `bdcli deploy` deploys all enabled environments sequentially in config order and skips environments with `enable: false`
 - `bdcli deploy <env>` fails when `enable` is `false`
+- when `build` has multiple entries, `bdcli build` and `bdcli deploy` ask which one to use; pass `--target <name>` to skip the prompt (required in non-interactive environments such as CI, and honored together with `--skip-build` to pick the artifact source)
 - deploy uploads and extracts the contents inside `build.output`, not the outer directory itself
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
 - `bdcli doctor` validates config and attempts an SSH connection for enabled environments
