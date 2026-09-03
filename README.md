@@ -186,6 +186,7 @@ Optional local override:
 - deploy uploads and extracts the contents inside `build.output`, not the outer directory itself
 - `bdcli build` writes git version info into `build.output` first, then packs the output contents (including that file) into a zip stored inside `build.output`; use `--no-pack` or `build.pack.enabled: false` to skip
 - when `uploadMode` is `archive`, deploy excludes the pack zip produced by `bdcli build` from the uploaded archive so artifacts are not transferred twice
+- with `uploadMode: direct` the pack zip is uploaded along with everything else in `build.output`; directory upload has no per-file filtering, so keep pack disabled if that extra transfer matters
 - clean mode refuses `/` and remote paths shallower than 3 levels, and clears contents instead of deleting the directory itself
 - `bdcli doctor` validates config and attempts an SSH connection for enabled environments
 - `bdcli init --with-local` creates both config files
