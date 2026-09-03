@@ -81,6 +81,7 @@ Merge rules:
   "build": {
     "command": "npm run build",
     "output": "dist",
+    "cleanOutput": false,
     "pack": {
       "enabled": true,
       "name": "my-app"
@@ -160,6 +161,7 @@ Optional local override:
 - `build.name`: optional identifier; required and unique on each item when `build` is an array with multiple entries
 - `build.command`: local shell command for building the project
 - `build.output`: local artifact directory whose contents are deployed
+- `build.cleanOutput`: clear the contents of `build.output` before running the build command, default `false`
 - `build.pack.enabled`: pack the build output into a zip archive after `bdcli build`, default `true`
 - `build.pack.name`: pack archive file name, default `<project>[-<build.name>].zip`; the archive is written into `build.output`
 - `deploy.strategy`: currently only `upload`
@@ -184,6 +186,7 @@ Optional local override:
 - `bdcli deploy <env>` fails when `enable` is `false`
 - when `build` has multiple entries, `bdcli build` and `bdcli deploy` ask which one to use; pass `--target <name>` to skip the prompt (required in non-interactive environments such as CI, and honored together with `--skip-build` to pick the artifact source)
 - deploy uploads and extracts the contents inside `build.output`, not the outer directory itself
+- bdcli never clears `build.output` on its own unless `build.cleanOutput` is `true`; when enabled, the directory contents (not the directory itself) are removed before the build command runs, and only paths strictly inside the project root are accepted — the project root itself and paths outside it are refused
 - `bdcli build` writes git version info into `build.output` first, then packs the output contents (including that file) into a zip stored inside `build.output`; use `--no-pack` or `build.pack.enabled: false` to skip
 - when `uploadMode` is `archive`, deploy excludes the pack zip produced by `bdcli build` from the uploaded archive so artifacts are not transferred twice
 - with `uploadMode: direct` the pack zip is uploaded along with everything else in `build.output`; directory upload has no per-file filtering, so keep pack disabled if that extra transfer matters

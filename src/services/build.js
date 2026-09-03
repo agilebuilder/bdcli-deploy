@@ -25,11 +25,52 @@ export async function ensureBuildOutputDirectory(loaded, { verbose = false } = {
   }
 }
 
+export function resolveCleanableOutputPath(projectRoot, output) {
+  const outputPath = path.resolve(projectRoot, output);
+  const relative = path.relative(projectRoot, outputPath);
+
+  if (relative === "") {
+    fail(`Refusing to clean the project root directory: ${outputPath}`);
+  }
+
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    fail(`Refusing to clean a path outside the project root: ${outputPath}`);
+  }
+
+  return outputPath;
+}
+
+export async function cleanBuildOutputDirectory(loaded, { verbose = false } = {}) {
+  const {
+    config,
+    projectRoot
+  } = loaded;
+
+  const outputPath = resolveCleanableOutputPath(projectRoot, config.build.output);
+  info(`Cleaning build output: ${outputPath}`);
+
+  let entries;
+  try {
+    entries = await fs.readdir(outputPath);
+  } catch {
+    detail("Build output directory does not exist yet, nothing to clean.", verbose);
+    return;
+  }
+
+  await Promise.all(
+    entries.map((entry) => fs.rm(path.join(outputPath, entry), { recursive: true, force: true }))
+  );
+}
+
 export async function runBuildCommand(loaded, { verbose = false } = {}) {
   const {
     config,
     projectRoot
   } = loaded;
+
+  if (config.build.cleanOutput) {
+    await cleanBuildOutputDirectory(loaded, { verbose });
+  }
 
   info(`Running build: ${config.build.command}`);
 

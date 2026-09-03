@@ -17,6 +17,7 @@ const buildItemSchema = z.object({
   name: z.string().min(1).optional(),
   command: z.string().min(1),
   output: z.string().min(1),
+  cleanOutput: z.boolean().optional().default(false),
   pack: z.object({
     enabled: z.boolean().optional().default(true),
     name: z.string().min(1).optional()

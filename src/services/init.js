@@ -9,7 +9,8 @@ const primaryTemplate = {
   project: "my-app",
   build: {
     command: "npm run build",
-    output: "dist"
+    output: "dist",
+    cleanOutput: false
   },
   deploy: {
     strategy: "upload",
