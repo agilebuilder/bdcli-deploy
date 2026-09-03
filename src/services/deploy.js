@@ -1,14 +1,13 @@
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Client } from "ssh2";
 import SftpClient from "ssh2-sftp-client";
-import * as tar from "tar";
 import { loadResolvedConfig } from "../config/load-config.js";
 import { fail } from "../utils/errors.js";
 import { detail, info, success, warn } from "../utils/log.js";
-import { ensureBuildOutputDirectory, runBuildCommand } from "./build.js";
+import { createTarGzFromDirectory } from "./archive.js";
+import { ensureBuildOutputDirectory, resolvePackArchiveName, runBuildCommand } from "./build.js";
 import { writeGitVersionInfoFile } from "./git-version-info.js";
 import { resolveBuildTarget } from "./resolve-build.js";
 
@@ -137,25 +136,16 @@ async function uploadDirectoryDirect(connectConfig, localPath, remotePath) {
   }
 }
 
-async function createArchiveFromDirectory(localPath) {
-  const archivePath = path.join(os.tmpdir(), `bdcli-${randomUUID()}.tar.gz`);
-  const entries = await fs.readdir(localPath);
+export function resolveBuildPackExcludes(config) {
+  if (config.build.pack?.enabled === false) {
+    return [];
+  }
 
-  await tar.create(
-    {
-      gzip: true,
-      cwd: localPath,
-      file: archivePath,
-      portable: true,
-      mtime: new Date()
-    },
-    entries.length > 0 ? entries : ["."]
-  );
-  return archivePath;
+  return [resolvePackArchiveName(config)];
 }
 
-async function uploadArchive(connectConfig, localPath, remotePath) {
-  const archivePath = await createArchiveFromDirectory(localPath);
+async function uploadArchive(connectConfig, localPath, remotePath, exclude = []) {
+  const archivePath = await createTarGzFromDirectory(localPath, { exclude });
   const remoteArchivePath = `/tmp/bdcli-${randomUUID()}.tar.gz`;
   const sftp = new SftpClient();
 
@@ -177,13 +167,13 @@ async function uploadArchive(connectConfig, localPath, remotePath) {
   }
 }
 
-async function uploadBuildOutput(connectConfig, localPath, remotePath, uploadMode) {
+async function uploadBuildOutput(connectConfig, localPath, remotePath, uploadMode, exclude = []) {
   if (uploadMode === "direct") {
     await uploadDirectoryDirect(connectConfig, localPath, remotePath);
     return;
   }
 
-  await uploadArchive(connectConfig, localPath, remotePath);
+  await uploadArchive(connectConfig, localPath, remotePath, exclude);
 }
 
 export function resolveDeployEnvironmentNames(config, environmentName) {
@@ -240,7 +230,11 @@ async function deployEnvironment(loaded, environmentName, options) {
       }
     } else {
       info("Uploading build output");
-      await uploadBuildOutput(connectConfig, localOutputPath, remotePath, config.deploy.uploadMode);
+      const packExcludes = resolveBuildPackExcludes(config);
+      if (packExcludes.length > 0 && config.deploy.uploadMode === "archive") {
+        detail(`Excluding pack archive from upload: ${packExcludes.join(", ")}`, options.verbose);
+      }
+      await uploadBuildOutput(connectConfig, localOutputPath, remotePath, config.deploy.uploadMode, packExcludes);
     }
   }
 

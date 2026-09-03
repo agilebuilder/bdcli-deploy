@@ -17,6 +17,8 @@ export function run() {
     .command("build", "Run the configured build command")
     .option("--config <path>", "Use a specific config file")
     .option("--target <name>", "Select a named build configuration without prompting")
+    .option("--no-pack", "Skip packing the build output into a zip archive")
+    .option("--pack-name <name>", "Override the pack archive file name (default: <project>[-<target>].zip)")
     .option("--verbose", "Print more logs")
     .action(handleBuildCommand);
 
