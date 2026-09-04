@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { cac } from "cac";
 import { handleBuildCommand } from "./commands/build.js";
 import { handleDeployCommand } from "./commands/deploy.js";
@@ -6,6 +7,7 @@ import { handleInitCommand } from "./commands/init.js";
 
 export function run() {
   const cli = cac("bdcli");
+  const { version } = createRequire(import.meta.url)("../package.json");
 
   cli
     .command("init", "Generate deployment config skeleton in the current project")
@@ -39,7 +41,7 @@ export function run() {
     .action(handleDeployCommand);
 
   cli.help();
-  cli.version();
+  cli.version(version);
   cli.parse(process.argv, { run: false });
 
   if (process.argv.slice(2).length === 0) {
