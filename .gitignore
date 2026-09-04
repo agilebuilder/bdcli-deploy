@@ -5,3 +5,5 @@ node_modules/
 sandbox/
 opensource/
 .opensource*
+
+docs/

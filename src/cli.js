@@ -44,8 +44,17 @@ export function run() {
   cli.version(version);
   cli.parse(process.argv, { run: false });
 
-  if (process.argv.slice(2).length === 0) {
+  const argv = process.argv.slice(2);
+
+  if (argv.length === 0) {
     cli.outputHelp();
+    return;
+  }
+
+  if (!cli.matchedCommand && !cli.options.help && !cli.options.version) {
+    console.error(`Unknown command: ${argv[0]}`);
+    cli.outputHelp();
+    process.exitCode = 1;
     return;
   }
 
